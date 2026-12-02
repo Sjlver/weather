@@ -81,6 +81,21 @@ across members between one day and the next (which would collapse where
 member N stops being the same run) is no lower at day 46 than around it, in
 this capture or the full 183-day one.
 
+## archive-maputo-gmt-2023-12-02.json
+
+The request `seasonal.html` makes for a comparison, over a range that holds
+the seasonal capture's seven weeks in each of the three years before it
+(taken 2026-12-02):
+
+    https://archive-api.open-meteo.com/v1/archive?latitude=-25.9692&longitude=32.5732&start_date=2023-12-02&end_date=2026-01-21&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timeformat=unixtime&timezone=GMT
+
+What it shows: one series per variable, one value per UTC day, no nulls, the
+same units as the seasonal response. Observed the same day, not kept: thirty
+years in one request (1996-01-01 to 2025-12-31) came back in under two
+seconds, about 300 kB, also without nulls. The historical *forecast* API, by
+contrast, returned null temperatures for Maputo from December 2017 — which is
+why the comparison uses the archive.
+
 ## Wind gusts
 
 Requesting `wind_gusts_10m` for this model does not produce an error: the

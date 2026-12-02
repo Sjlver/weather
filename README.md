@@ -140,6 +140,20 @@ in `api.js` — which is what lets the tests import them as they are.
   after it are one trajectory is not documented, and the values don't give it
   away (see `testdata/`); percentiles across members don't depend on it, only
   the one week that straddles the line mixes the two models per member.
+- The seasonal page sets the outlook against **earlier years**: one past year,
+  or the "30-year normal", from Open-Meteo's historical weather API (ERA5).
+  The same seven-day blocks are cut from the same calendar dates of the
+  earlier year and aggregated like a member's; the normal is the median of
+  thirty such years — the median, not the customary mean, because it is read
+  against the forecast's median (in a dry season the two differ a lot for
+  rain). It is drawn into the forecast's charts as a dashed line and a tick
+  per bar, without a band. The list of years is not checked against the API;
+  a choice that returns nothing says so next to the dropdown. The choice is
+  remembered (`localStorage`); until one is made there is no comparison.
+- ERA5 and the seasonal models are different models on different grids, so
+  an offset between forecast and normal can be a warm season (December 2026,
+  an El Niño summer, has Maputo's forecast maxima about 2 °C above the
+  normal) or a difference between the models; the page cannot tell which.
 - Seasonal days are UTC days (`timezone=GMT`, as everywhere). A day boundary
   a few hours off local midnight moves nothing that a weekly aggregate this
   far out could tell apart.
@@ -190,7 +204,9 @@ the `.js` files as ES modules from their syntax.)
   hours) and checks the `?from=` window arithmetic.
 - `test/seasonal.test.mjs` runs the seasonal processing over a captured
   response: weeks, member-wise aggregation before percentiles, members with
-  gaps, the EC46/SEAS5 marker.
+  gaps, the EC46/SEAS5 marker; and the comparison over a captured archive
+  response: which years are offered, the request range, a past year's weeks,
+  the median across years, gaps and empty answers.
 - `test/api.test.mjs` checks the fetch wrapper against a stubbed `fetch`: the
   200-with-an-error-body case, API errors, a request that hangs.
 

@@ -10,8 +10,10 @@
 //            tooltip    (i) => lines of text for item i, or null
 //
 //   line     times      instants the values belong to
-//            series     [{ p50, lo?, hi?, colour, band? }] — a line, with the
-//                       lo…hi band behind it when there is one
+//            series     [{ p50, lo?, hi?, colour, band?, dash?, width? }] — a
+//                       line, with the lo…hi band behind it when there is
+//                       one; `dash` (a canvas dash pattern) and `width` set
+//                       apart a line that is not the forecast
 //            zeroBased  y-axis from 0 up to at least `floor`; otherwise the
 //                       axis hugs the data
 //            suffix     appended to the y labels ("°")
@@ -21,6 +23,8 @@
 //   bar      starts, ends   the interval (start, end] each bar covers
 //            p50, lo?, hi?  bar height, and a whisker when lo/hi are given
 //            prob?          0…1 step line against a right-hand % axis
+//            ref?           a value per bar to compare it with, drawn as a
+//                           dark tick across the bar's width
 //
 // The hovered position is a *time*, shared by every chart of a page, so
 // charts of different resolution (hourly lines above 6-hourly bars) still
@@ -259,9 +263,11 @@ function drawBandAndLine(ctx, xs, times, series, y) {
     ctx.beginPath();
     seg.forEach(([px, , , p50], i) => i ? ctx.lineTo(px, p50) : ctx.moveTo(px, p50));
     ctx.strokeStyle = series.colour;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = series.width ?? 2;
     ctx.lineJoin = "round";
+    ctx.setLineDash(series.dash || []);
     ctx.stroke();
+    ctx.setLineDash([]);
     seg.length = 0;
   };
   for (let i = 0; i < times.length; i++) {
@@ -409,9 +415,9 @@ function drawBarChart(canvas, spec) {
   const { ctx, w, hgt } = setupCanvas(canvas);
   const xs = makeXScale(spec.t0, spec.t1, w);
   const top = PAD.t;
-  const { starts, ends, p50, lo, hi, prob } = spec;
+  const { starts, ends, p50, lo, hi, prob, ref } = spec;
 
-  const y0 = 0, y1 = Math.max(1, ...(hi || p50).filter(Number.isFinite)) * 1.1;
+  const y0 = 0, y1 = Math.max(1, ...[...(hi || p50), ...(ref || [])].filter(Number.isFinite)) * 1.1;
   const y = (v) => hgt - PAD.b - ((v - y0) / (y1 - y0)) * (hgt - top - PAD.b);
   // right axis: probability 0..1
   const yp = (v) => hgt - PAD.b - v * (hgt - top - PAD.b);
@@ -444,6 +450,18 @@ function drawBarChart(canvas, spec) {
     ctx.beginPath();
     ctx.moveTo(cx - 3.5, y(hi[i]));
     ctx.lineTo(cx + 3.5, y(hi[i]));
+    ctx.stroke();
+  }
+
+  if (ref) {
+    ctx.strokeStyle = cssVar("--past");
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < ends.length; i++) {
+      if (!Number.isFinite(ref[i])) continue;
+      ctx.moveTo(xs.x(starts[i]) + gap, y(ref[i]));
+      ctx.lineTo(xs.x(ends[i]) - gap, y(ref[i]));
+    }
     ctx.stroke();
   }
 

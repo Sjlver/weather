@@ -6,13 +6,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { processSeasonal, seasonalParams, weekLabel, EC46_DAYS } from "../js/seasonal.js";
+import {
+  processSeasonal, seasonalParams, weekLabel, EC46_DAYS,
+  NORMAL_YEARS, yearsBefore, comparisons, pastParams, processPast,
+} from "../js/seasonal.js";
 import { quantile, CI_LO, CI_HI } from "../js/stats.js";
 import { isoDay, parseIsoDay } from "../js/time.js";
 
 const HERE = new URL(".", import.meta.url);
 const capture = JSON.parse(readFileSync(
   new URL("../testdata/seasonal-maputo-gmt-2026-12-02.json", HERE), "utf8"));
+const archive = JSON.parse(readFileSync(
+  new URL("../testdata/archive-maputo-gmt-2023-12-02.json", HERE), "utf8"));
 const DAY = 24 * 3600;
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
 const members = (base) =>
@@ -112,4 +117,95 @@ test("weeks are labelled by their first and last day", () => {
   assert.equal(week("2026-12-02"), "2–8 Dec");
   assert.equal(week("2026-12-30"), "30 Dec – 5 Jan");
   assert.equal(week("2027-02-24"), "24 Feb – 2 Mar");
+});
+
+test("the comparisons on offer: the normal, then thirty years, latest first", () => {
+  const d = processSeasonal(capture);
+  const list = comparisons(d.t0, d.t1);
+  assert.equal(NORMAL_YEARS, 30);
+  assert.equal(list.length, 31);
+  assert.deepEqual(list[0].back, Array.from({ length: 30 }, (_, i) => i + 1));
+  assert.equal(list[0].option, "30-year normal (1996/97 – 2025/26)");
+  // The window runs from December into January, so a year is named for both.
+  assert.deepEqual(list.slice(1, 3).map((c) => [c.id, c.label, c.back]),
+    [["2025", "2025/26", [1]], ["2024", "2024/25", [2]]]);
+  assert.deepEqual([list[4].label, list[27].label, list[30].label], ["2022/23", "1999/00", "1996/97"]);
+  // One that stays inside a calendar year is just that year.
+  const t0 = parseIsoDay("2027-02-01");
+  assert.equal(comparisons(t0, t0 + 70 * DAY)[1].label, "2026");
+  // The window's last day is its end minus one: ending on 1 Jan 00:00 is no crossing.
+  assert.equal(comparisons(parseIsoDay("2026-12-18"), parseIsoDay("2027-01-01"))[1].label, "2025");
+});
+
+test("the same calendar date in an earlier year", () => {
+  const back = (iso, n) => isoDay(yearsBefore(parseIsoDay(iso), n));
+  assert.equal(back("2026-12-02", 1), "2025-12-02");
+  assert.equal(back("2026-12-02", 30), "1996-12-02");
+  assert.equal(back("2028-02-29", 4), "2024-02-29");
+  assert.equal(back("2028-02-29", 1), "2027-03-01");
+});
+
+test("a comparison is requested as one range, first window's start to last window's end", () => {
+  const d = processSeasonal(capture);
+  const place = { latitude: -25.9692, longitude: 32.5732 };
+  const one = pastParams(place, d.t0, d.t1, [1]);
+  // Seven weeks from 2 Dec: the last day is 19 Jan.
+  assert.deepEqual([one.start_date, one.end_date], ["2025-12-02", "2026-01-19"]);
+  assert.equal(one.daily, seasonalParams(place).daily);
+  assert.equal(one.timezone, "GMT");
+  const normal = pastParams(place, d.t0, d.t1, comparisons(d.t0, d.t1)[0].back);
+  assert.deepEqual([normal.start_date, normal.end_date], ["1996-12-02", "2026-01-19"]);
+});
+
+test("a past year is cut into the forecast's weeks and aggregated like a member", () => {
+  const d = processSeasonal(capture);
+  const a = archive.daily;
+  assert.equal(isoDay(a.time[0]), "2023-12-02");
+  assert.ok(a.time.every((x, i) => x % DAY === 0 && (i === 0 || x - a.time[i - 1] === DAY)));
+  const p = processPast(archive, d.t0, d.nWeeks, [1]);
+  assert.equal(p.empty, false);
+  for (const s of [p.tmax, p.tmin, p.prec]) assert.equal(s.length, d.nWeeks);
+  // Week 3 of the forecast is 23–29 Dec 2026; a year back that is 23–29 Dec 2025.
+  const i0 = a.time.indexOf(parseIsoDay("2025-12-23"));
+  const week = (key) => a[key].slice(i0, i0 + 7).reduce((x, y) => x + y, 0);
+  near(p.prec[3], week("precipitation_sum"), "precipitation total");
+  near(p.tmax[3], week("temperature_2m_max") / 7, "mean of the maxima");
+  near(p.tmin[3], week("temperature_2m_min") / 7, "mean of the minima");
+  for (let w = 0; w < d.nWeeks; w++) assert.ok(p.tmin[w] < p.tmax[w] && p.prec[w] >= 0);
+});
+
+test("the normal is the median across the years, week by week", () => {
+  const d = processSeasonal(capture);
+  const years = [1, 2, 3].map((n) => processPast(archive, d.t0, d.nWeeks, [n]));
+  const normal = processPast(archive, d.t0, d.nWeeks, [1, 2, 3]);
+  for (const name of ["tmax", "tmin", "prec"]) {
+    for (let w = 0; w < d.nWeeks; w++) {
+      const sorted = years.map((y) => y[name][w]).sort((x, y) => x - y);
+      near(normal[name][w], sorted[1], `${name}, week ${w}`);
+    }
+  }
+  // The capture holds three years: a fourth, which it lacks, is left out
+  // rather than dragging the others to NaN.
+  assert.deepEqual(processPast(archive, d.t0, d.nWeeks, [1, 2, 3, 4]), normal);
+});
+
+test("a comparison with gaps, or with nothing", () => {
+  const d = processSeasonal(capture);
+  const full = processPast(archive, d.t0, d.nWeeks, [1]);
+  // A missing day costs its week, for that variable only.
+  const holed = structuredClone(archive);
+  holed.daily.precipitation_sum[holed.daily.time.indexOf(parseIsoDay("2025-12-24"))] = null;
+  const p = processPast(holed, d.t0, d.nWeeks, [1]);
+  assert.ok(Number.isNaN(p.prec[3]));
+  assert.deepEqual(p.prec.filter((_, w) => w !== 3), full.prec.filter((_, w) => w !== 3));
+  assert.deepEqual(p.tmax, full.tmax);
+  assert.equal(p.empty, false);
+  // A year outside the answer, an answer of nulls, an answer without the
+  // variables: all "no data", none of them an error.
+  assert.equal(processPast(archive, d.t0, d.nWeeks, [10]).empty, true);
+  const nulls = structuredClone(archive);
+  for (const k of Object.keys(nulls.daily)) if (k !== "time") nulls.daily[k] = nulls.daily[k].map(() => null);
+  assert.equal(processPast(nulls, d.t0, d.nWeeks, [1]).empty, true);
+  assert.equal(processPast({ daily: { time: archive.daily.time } }, d.t0, d.nWeeks, [1]).empty, true);
+  assert.equal(processPast({}, d.t0, d.nWeeks, [1]).empty, true);
 });

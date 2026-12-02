@@ -30,6 +30,7 @@
   --prob: #7a5c9e;
   --wind: #2f8f5c;
   --wind-band: rgba(47, 143, 92, 0.18);
+  --past: #4d5a64;
   --now: #22303a;
   --accent: #2d6b8a;
   font-size: 15px;
@@ -149,6 +150,18 @@ button:disabled:hover { border-color: var(--grid); }
 .window-nav a:hover { border-color: var(--accent); }
 .window-nav a[aria-disabled="true"] { color: var(--muted); pointer-events: none; }
 .window-nav #window-label { font-weight: 600; margin: 0 0.25rem; }
+/* The seasonal page's comparison: a past year, or the normal */
+.compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 1.25rem 0;
+  font-size: 0.9rem;
+}
+#compare-note { color: var(--muted); font-size: 0.85rem; }
+#compare-note.error { color: #a33; }
+select,
 input[type="date"] {
   padding: 0.35rem 0.5rem;
   font: inherit;
@@ -157,6 +170,7 @@ input[type="date"] {
   border: 1px solid var(--grid);
   border-radius: 6px;
 }
+select:focus,
 input[type="date"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #status {
   padding: 0 1.25rem;
@@ -190,6 +204,14 @@ input[type="date"]:focus { outline: 2px solid var(--accent); outline-offset: -1p
   vertical-align: -0.08em;
   margin-right: 0.3em;
 }
+/* legend marks for the comparison: a dashed line, a tick */
+.legend .swatch.past-line, .legend .swatch.past-tick {
+  width: 1.5em; height: 0;
+  border-radius: 0;
+  border-top: 2px dashed var(--past);
+  vertical-align: 0.25em;
+}
+.legend .swatch.past-tick { width: 0.9em; border-top-style: solid; }
 canvas { display: block; width: 100%; height: 260px; }
 /* room for the direction-arrow strip above the plot */
 #wind-chart { height: 284px; }
@@ -208,6 +230,11 @@ th, td {
 th:first-child, td:first-child { text-align: left; }
 th { color: var(--muted); font-weight: 600; }
 td .spread { color: var(--muted); font-size: 0.75rem; margin-left: 0.35em; white-space: nowrap; }
+/* The weekly table stacks each cell — median, range, comparison — so that
+   four columns still fit a phone and a week stays on one row. */
+#weekly-table th, #weekly-table td { padding: 0.35rem 0.5rem; vertical-align: top; }
+#weekly-table td span { display: block; margin-left: 0; }
+#weekly-table td .past { color: var(--past); font-size: 0.75rem; font-style: italic; white-space: nowrap; }
 td .partial { color: var(--muted); font-size: 0.75rem; }
 td .probcell {
   display: inline-flex;

@@ -33,6 +33,11 @@
   <button id="share" disabled title="Get a link to the forecast location">Share this location</button>
 </div>
 <div id="status"></div>
+<div class="compare">
+  <label for="compare">Compare with</label>
+  <select id="compare" disabled><option value="">nothing</option></select>
+  <span id="compare-note" role="status"></span>
+</div>
 
 <div class="charts">
   <div class="chart-panel">
@@ -41,6 +46,7 @@
       <span class="legend"><span class="swatch" style="background:var(--temp)"></span>max</span>
       <span class="legend"><span class="swatch" style="background:var(--tmin)"></span>min</span>
       <span class="legend">line: median · band: <span class="ci-label">80 %</span></span>
+      <span class="legend past-legend" hidden><span class="swatch past-line"></span><span class="past-label"></span></span>
     </div>
     <canvas id="temp-chart" height="260"></canvas>
   </div>
@@ -48,12 +54,14 @@
     <div class="chart-title">
       <span id="precip-title">Precipitation (weekly totals)</span>
       <span class="legend"><span class="swatch" style="background:var(--rain-band)"></span>median (bar) · whisker to <span class="ci-label">80 %</span></span>
+      <span class="legend past-legend" hidden><span class="swatch past-tick"></span><span class="past-label"></span></span>
     </div>
     <canvas id="precip-chart" height="260"></canvas>
   </div>
   <div class="chart-panel" id="weekly-panel" hidden>
     <div class="chart-title"><span>Weeks</span>
       <span class="legend">median, with the <span class="ci-label">80 %</span> range across the ensemble</span>
+      <span class="legend past-legend" hidden>· in italics: <span class="past-label"></span></span>
     </div>
     <table id="weekly-table">
       <thead>
@@ -63,7 +71,9 @@
     </table>
     <p class="table-note">Weeks are seven-day blocks counted from the first day of the forecast.
       Each member's week is aggregated first (mean of its daily minima and maxima, sum of its
-      precipitation); the percentiles are then taken across members.</p>
+      precipitation); the percentiles are then taken across members. A comparison is the same
+      seven-day blocks of the earlier year, aggregated the same way; the normal is the median
+      of thirty such years.</p>
   </div>
 </div>
 
@@ -74,6 +84,9 @@
   ensemble (SEAS5) — the dashed line marks the hand-over, to within a day. Beyond the first
   few weeks a forecast like this says little about any particular week: the bands mostly show
   what is normal for the season, and how far a week can stray from it. Days are UTC days.
+  The comparison with earlier years is the ERA5 reanalysis, from Open-Meteo's
+  <a href="https://open-meteo.com/en/docs/historical-weather-api">historical weather API</a>:
+  what the weather was on a grid of about 25 km, not a station's record.
   Place names for coordinates from
   <a href="https://nominatim.openstreetmap.org/">Nominatim</a> /
   <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL).
