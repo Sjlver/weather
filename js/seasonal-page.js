@@ -7,7 +7,7 @@ import { chartGroup, cssVar } from "./charts.js";
 import { CI_LABEL } from "./stats.js";
 import {
   SEASONAL_API, ARCHIVE_API, seasonalParams, processSeasonal,
-  comparisons, pastParams, pastCost, processPast,
+  comparisons, pastParams, pastCost, processPast, differences,
 } from "./seasonal.js";
 
 let data = null;
@@ -66,11 +66,25 @@ const redraw = chartGroup([
 function renderWeeklyTable() {
   const tbody = $("weekly-table").querySelector("tbody");
   tbody.innerHTML = "";
+  const diffs = past && differences(data, past);
+  // The bar beside a comparison value: from the middle of its track to the
+  // right when the forecast is above it, to the left when below, as long as
+  // the difference is large (see differences()).
+  const bar = (name, i, digits) => {
+    const { diff, scale } = diffs[name];
+    if (!Number.isFinite(diff[i])) return "";
+    const [unit, more, less] = name === "prec"
+      ? [data.precUnit, "wetter", "drier"] : [data.tempUnit, "warmer", "colder"];
+    const side = diff[i] >= 0 ? more : less;
+    const width = Math.min(Math.abs(diff[i]) / scale, 1) * 50;
+    return `<span class="diffbar" title="${Math.abs(diff[i]).toFixed(digits)} ${unit} ${side} than ${past.label}">` +
+      `<span class="${side}" style="width:${width.toFixed(1)}%"></span></span>`;
+  };
   const cell = (name, i, digits) => {
     const s = data[name];
     return `<td><span>${s.p50[i].toFixed(digits)}</span>` +
       `<span class="spread">${s.lo[i].toFixed(digits)} – ${s.hi[i].toFixed(digits)}</span>` +
-      (past ? `<span class="past">${fixed(past[name][i], digits)}</span>` : "") + `</td>`;
+      (past ? `<span class="past">${bar(name, i, digits)}<span class="num">${fixed(past[name][i], digits)}</span></span>` : "") + `</td>`;
   };
   for (let i = 0; i < data.nWeeks; i++) {
     const tr = document.createElement("tr");

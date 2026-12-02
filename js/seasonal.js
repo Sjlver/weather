@@ -6,7 +6,7 @@
 // API (the ERA5 reanalysis): one past year, or the median of thirty.
 // Pure: no fetch, no DOM.
 
-import { memberKeys, spread } from "./stats.js";
+import { memberKeys, spread, quantile } from "./stats.js";
 import { MONTHS, isoDay, parseIsoDay } from "./time.js";
 
 export const SEASONAL_API = "https://seasonal-api.open-meteo.com/v1/seasonal";
@@ -192,5 +192,27 @@ export function processPast(json, t0, nWeeks, back) {
   return {
     ...out,
     empty: ![...out.tmax, ...out.tmin, ...out.prec].some(Number.isFinite),
+  };
+}
+
+// How far the forecast's median is from the comparison, week by week, and the
+// difference a full-length bar in the table stands for (`scale`).
+// The two temperature columns share a scale — the largest difference in
+// either, and at least TEMP_SCALE_MIN so that a forecast a few tenths off the
+// normal doesn't fill the table with full bars. Precipitation takes the 90th
+// percentile of its differences instead: one week of 300 mm in the past year
+// would otherwise shrink every other bar to nothing. Bars beyond the scale
+// are drawn full.
+export const TEMP_SCALE_MIN = 2, PREC_SCALE_MIN = 10;
+export function differences(data, past) {
+  const diff = (name) => data[name].p50.map((v, i) => v - past[name][i]);
+  const sizes = (ds) => ds.map(Math.abs).filter(Number.isFinite).sort((a, b) => a - b);
+  const tmin = diff("tmin"), tmax = diff("tmax"), prec = diff("prec");
+  const tScale = Math.max(TEMP_SCALE_MIN, ...sizes([...tmin, ...tmax]));
+  const pScale = Math.max(PREC_SCALE_MIN, quantile(sizes(prec), 0.9) || 0);
+  return {
+    tmin: { diff: tmin, scale: tScale },
+    tmax: { diff: tmax, scale: tScale },
+    prec: { diff: prec, scale: pScale },
   };
 }

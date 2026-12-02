@@ -61,7 +61,12 @@
   <div class="chart-panel" id="weekly-panel" hidden>
     <div class="chart-title"><span>Weeks</span>
       <span class="legend">median, with the <span class="ci-label">80 %</span> range across the ensemble</span>
-      <span class="legend past-legend" hidden>· in italics: <span class="past-label"></span></span>
+      <span class="legend past-legend" hidden>· in italics: <span class="past-label"></span>,
+        with a bar for how far the forecast is from it:
+        <span class="swatch" style="background:var(--tmin)"></span>colder
+        <span class="swatch" style="background:var(--temp)"></span>warmer
+        <span class="swatch" style="background:var(--dry)"></span>drier
+        <span class="swatch" style="background:var(--rain)"></span>wetter</span>
     </div>
     <table id="weekly-table">
       <thead>

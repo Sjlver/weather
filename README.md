@@ -154,6 +154,12 @@ in `api.js` — which is what lets the tests import them as they are.
   an offset between forecast and normal can be a warm season (December 2026,
   an El Niño summer, has Maputo's forecast maxima about 2 °C above the
   normal) or a difference between the models; the page cannot tell which.
+- In the weekly table a small bar beside each comparison value shows how far
+  the forecast's median is from it: left of centre and blue for colder (tan
+  for drier), right and red for warmer (blue-green for wetter). The two
+  temperature columns share a scale; precipitation is scaled to the 90th
+  percentile of its differences, so that one very wet week in a past year
+  doesn't flatten the rest.
 - **Call budget.** Open-Meteo charges a request by its days and variables and
   reports the charge in an `X-RateLimit-Cost` header. Most requests here are
   cheap (seasonal 1.3 calls, past weather 1.0, a comparison year 3.9, the
@@ -215,7 +221,8 @@ the `.js` files as ES modules from their syntax.)
   response: weeks, member-wise aggregation before percentiles, members with
   gaps, the EC46/SEAS5 marker; and the comparison over a captured archive
   response: which years are offered, the request range, a past year's weeks,
-  the median across years, gaps and empty answers.
+  the median across years, gaps and empty answers, the scale of the table's
+  difference bars.
 - `test/api.test.mjs` checks the fetch wrapper against a stubbed `fetch`: the
   200-with-an-error-body case, API errors, a request that hangs, and the
   hourly call budget.

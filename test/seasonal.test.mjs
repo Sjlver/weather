@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import {
   processSeasonal, seasonalParams, weekLabel, EC46_DAYS,
   NORMAL_YEARS, yearsBefore, comparisons, pastParams, pastCost, processPast,
+  differences, TEMP_SCALE_MIN, PREC_SCALE_MIN,
 } from "../js/seasonal.js";
 import { quantile, CI_LO, CI_HI } from "../js/stats.js";
 import { isoDay, parseIsoDay } from "../js/time.js";
@@ -213,4 +214,28 @@ test("a comparison with gaps, or with nothing", () => {
   assert.equal(processPast(nulls, d.t0, d.nWeeks, [1]).empty, true);
   assert.equal(processPast({ daily: { time: archive.daily.time } }, d.t0, d.nWeeks, [1]).empty, true);
   assert.equal(processPast({}, d.t0, d.nWeeks, [1]).empty, true);
+});
+
+test("the table's bars: forecast minus comparison, on a scale that survives an outlier", () => {
+  const series = (...p50) => ({ p50 });
+  const data = { tmin: series(20, 21, 22), tmax: series(30, 31, 32), prec: series(5, 5, 5) };
+  const d = differences(data, { tmin: [21, 21, NaN], tmax: [27, 31.5, 32], prec: [2, 9, 5] });
+  assert.deepEqual(d.tmin.diff, [-1, 0, NaN]);
+  assert.deepEqual(d.tmax.diff, [3, -0.5, 0]);
+  assert.deepEqual(d.prec.diff, [3, -4, 0]);
+  // Minima and maxima share the largest difference in either…
+  assert.deepEqual([d.tmin.scale, d.tmax.scale], [3, 3]);
+  // …and small differences don't get stretched to full bars.
+  assert.equal(d.prec.scale, PREC_SCALE_MIN);
+  const close = differences(data, { tmin: [20.2, 21, 22], tmax: [30, 31, 31.9], prec: [5, 5, 5] });
+  assert.equal(close.tmin.scale, TEMP_SCALE_MIN);
+  // One week of 300 mm among twenty ordinary ones doesn't set the scale.
+  const wet = { ...data, prec: series(...Array(21).fill(10)) };
+  const pastPrec = Array.from({ length: 21 }, (_, i) => i === 7 ? 300 : 10 + i);
+  const w = differences(wet, { tmin: [], tmax: [], prec: pastPrec });
+  assert.equal(w.prec.diff[7], -290);
+  assert.ok(w.prec.scale >= 10 && w.prec.scale <= 20, `scale ${w.prec.scale}`);
+  // Nothing to compare: the floors, not NaN.
+  const none = differences(data, { tmin: [NaN, NaN, NaN], tmax: [NaN, NaN, NaN], prec: [NaN, NaN, NaN] });
+  assert.deepEqual([none.tmin.scale, none.prec.scale], [TEMP_SCALE_MIN, PREC_SCALE_MIN]);
 });

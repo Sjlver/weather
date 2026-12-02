@@ -31,6 +31,7 @@
   --wind: #2f8f5c;
   --wind-band: rgba(47, 143, 92, 0.18);
   --past: #4d5a64;
+  --dry: #b0853c;
   --now: #22303a;
   --accent: #2d6b8a;
   font-size: 15px;
@@ -235,6 +236,23 @@ td .spread { color: var(--muted); font-size: 0.75rem; margin-left: 0.35em; white
 #weekly-table th, #weekly-table td { padding: 0.35rem 0.5rem; vertical-align: top; }
 #weekly-table td span { display: block; margin-left: 0; }
 #weekly-table td .past { color: var(--past); font-size: 0.75rem; font-style: italic; white-space: nowrap; }
+/* Forecast against comparison: a bar from the middle of a track, to the left
+   for colder or drier, to the right for warmer or wetter. */
+#weekly-table td .diffbar {
+  display: inline-block;
+  position: relative;
+  width: 3em; height: 0.6em;
+  margin-right: 0.5em;
+  background: linear-gradient(var(--muted), var(--muted)) center / 1px 100% no-repeat, rgba(122, 135, 145, 0.12);
+  border-radius: 2px;
+}
+/* a fixed width for the number, so that the tracks line up down a column */
+#weekly-table td .past .num { display: inline-block; min-width: 2.4em; }
+#weekly-table td .diffbar span { position: absolute; top: 0; bottom: 0; }
+.diffbar .warmer { left: 50%; background: var(--temp); border-radius: 0 2px 2px 0; }
+.diffbar .colder { right: 50%; background: var(--tmin); border-radius: 2px 0 0 2px; }
+.diffbar .wetter { left: 50%; background: var(--rain); border-radius: 0 2px 2px 0; }
+.diffbar .drier { right: 50%; background: var(--dry); border-radius: 2px 0 0 2px; }
 td .partial { color: var(--muted); font-size: 0.75rem; }
 td .probcell {
   display: inline-flex;
