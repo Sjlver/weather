@@ -7,7 +7,7 @@
 // Pure: no fetch, no DOM.
 
 import { memberKeys, spread } from "./stats.js";
-import { MONTHS, isoDay } from "./time.js";
+import { MONTHS, isoDay, parseIsoDay } from "./time.js";
 
 export const SEASONAL_API = "https://seasonal-api.open-meteo.com/v1/seasonal";
 export const ARCHIVE_API = "https://archive-api.open-meteo.com/v1/archive";
@@ -154,6 +154,13 @@ export function pastParams(place, t0, t1, back) {
     timeformat: "unixtime",
     timezone: "GMT", // UTC days, like the forecast's
   };
+}
+
+// What Open-Meteo charges for that request, in API calls (see api.js):
+// 3.9 for a single year, 231 for the normal.
+export function pastCost(params) {
+  const days = (parseIsoDay(params.end_date) - parseIsoDay(params.start_date)) / DAY + 1;
+  return days / 14 * params.daily.split(",").length / 10;
 }
 
 // The forecast's weeks in earlier years: for each year in `back` the same

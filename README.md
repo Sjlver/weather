@@ -154,6 +154,15 @@ in `api.js` — which is what lets the tests import them as they are.
   an offset between forecast and normal can be a warm season (December 2026,
   an El Niño summer, has Maputo's forecast maxima about 2 °C above the
   normal) or a difference between the models; the page cannot tell which.
+- **Call budget.** Open-Meteo charges a request by its days and variables and
+  reports the charge in an `X-RateLimit-Cost` header. Most requests here are
+  cheap (seasonal 1.3 calls, past weather 1.0, a comparison year 3.9, the
+  ensemble forecast 25.6), but the thirty years behind the normal cost 231.
+  `js/api.js` logs what the last hour's requests were charged
+  (`localStorage`) and refuses a request that would take the total over 400,
+  saying when to try again. So that the normal is not paid for on every
+  reload, the last one worked out is kept in `localStorage` too; it stays
+  valid for the same place and forecast start day.
 - Seasonal days are UTC days (`timezone=GMT`, as everywhere). A day boundary
   a few hours off local midnight moves nothing that a weekly aggregate this
   far out could tell apart.
@@ -208,7 +217,8 @@ the `.js` files as ES modules from their syntax.)
   response: which years are offered, the request range, a past year's weeks,
   the median across years, gaps and empty answers.
 - `test/api.test.mjs` checks the fetch wrapper against a stubbed `fetch`: the
-  200-with-an-error-body case, API errors, a request that hangs.
+  200-with-an-error-body case, API errors, a request that hangs, and the
+  hourly call budget.
 
 Only this arithmetic is covered, because it is the part that is easy to get
 subtly and invisibly wrong. The drawing was checked by driving the page in a

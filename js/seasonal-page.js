@@ -7,7 +7,7 @@ import { chartGroup, cssVar } from "./charts.js";
 import { CI_LABEL } from "./stats.js";
 import {
   SEASONAL_API, ARCHIVE_API, seasonalParams, processSeasonal,
-  comparisons, pastParams, processPast,
+  comparisons, pastParams, pastCost, processPast,
 } from "./seasonal.js";
 
 let data = null;
@@ -117,9 +117,23 @@ function fillChoices() {
 }
 
 // Comparisons already worked out, by the address they were asked at: going
-// back and forth between two years, or back to the normal's 300 kB, asks
-// only once.
+// back and forth between two years asks only once.
 const pastCache = new Map();
+// The normal is charged as 231 API calls, more than half the hourly budget
+// (see api.js), so the last one is also kept across reloads and visits: 78
+// numbers, good for as long as the place and the forecast's first day stay.
+const NORMAL_KEY = "wn_normal";
+function storedNormal(url) {
+  try {
+    const kept = JSON.parse(localStorage.getItem(NORMAL_KEY));
+    // JSON has no NaN: a week without a value was stored as null.
+    const back = (values) => values.map((v) => v ?? NaN);
+    return kept?.url === url
+      ? { tmax: back(kept.tmax), tmin: back(kept.tmin), prec: back(kept.prec), empty: false } : null;
+  } catch (e) {
+    return null;
+  }
+}
 // Counts loadPast() calls, so a late answer for a choice (or a place) that has
 // been left is dropped.
 let pastSeq = 0;
@@ -133,17 +147,24 @@ async function loadPast() {
   setNote(choice ? `Loading ${choice.label}…` : "");
   render();
   if (!choice) return;
-  const url = ARCHIVE_API + "?" + new URLSearchParams(pastParams(place, data.t0, data.t1, choice.back));
-  let p = pastCache.get(url);
+  const params = pastParams(place, data.t0, data.t1, choice.back);
+  const url = ARCHIVE_API + "?" + new URLSearchParams(params);
+  const isNormal = choice.id === "normal";
+  let p = pastCache.get(url) || (isNormal && storedNormal(url));
   if (!p) {
     const t0 = data.t0, nWeeks = data.nWeeks;
     try {
-      p = processPast(await fetchJson(url), t0, nWeeks, choice.back);
+      p = processPast(await fetchJson(url, { cost: pastCost(params) }), t0, nWeeks, choice.back);
     } catch (e) {
       if (seq === pastSeq) setNote(`Could not load ${choice.label}: ${e.message}`, true);
       return;
     }
     pastCache.set(url, p);
+    if (isNormal && !p.empty) {
+      try {
+        localStorage.setItem(NORMAL_KEY, JSON.stringify({ url, tmax: p.tmax, tmin: p.tmin, prec: p.prec }));
+      } catch (e) {}
+    }
   }
   if (seq !== pastSeq) return;
   if (p.empty) {

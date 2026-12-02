@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   processSeasonal, seasonalParams, weekLabel, EC46_DAYS,
-  NORMAL_YEARS, yearsBefore, comparisons, pastParams, processPast,
+  NORMAL_YEARS, yearsBefore, comparisons, pastParams, pastCost, processPast,
 } from "../js/seasonal.js";
 import { quantile, CI_LO, CI_HI } from "../js/stats.js";
 import { isoDay, parseIsoDay } from "../js/time.js";
@@ -155,6 +155,11 @@ test("a comparison is requested as one range, first window's start to last windo
   assert.equal(one.timezone, "GMT");
   const normal = pastParams(place, d.t0, d.t1, comparisons(d.t0, d.t1)[0].back);
   assert.deepEqual([normal.start_date, normal.end_date], ["1996-12-02", "2026-01-19"]);
+  // The charge follows days and variables. Verbatim X-RateLimit-Cost values
+  // from 2026-12-02: 3.9 for 2025-12-02…2026-06-01, 230.87143 for 1996-12-02…2026-06-01.
+  const cost = (start_date, end_date) => pastCost({ ...one, start_date, end_date });
+  near(cost("2025-12-02", "2026-06-01"), 3.9, "a year");
+  assert.ok(Math.abs(cost("1996-12-02", "2026-06-01") - 230.87143) < 1e-4);
 });
 
 test("a past year is cut into the forecast's weeks and aggregated like a member", () => {
