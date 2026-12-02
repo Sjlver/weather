@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Six-month weather outlook for any place (ECMWF EC46 and SEAS5 via Open-Meteo): weekly temperature and precipitation with uncertainty bands.">
+<meta name="theme-color" content="#f7f6f2">
+<title>Seasonal outlook</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🌦</text></svg>'>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav class="pages" aria-label="Views">
+  <a href="historical.html">Past</a>
+  <a href="./">Forecast</a>
+  <a href="seasonal.html" aria-current="page">Seasonal</a>
+</nav>
+<header>
+  <h1>Seasonal outlook</h1>
+  <span class="sub" id="model-info">51 members · weekly · via Open-Meteo</span>
+</header>
+
+<div class="controls">
+  <div class="search-wrap">
+    <input type="text" id="search" placeholder="Search location…" autocomplete="off"
+           aria-label="Search location">
+    <div class="suggestions" id="suggestions" role="listbox"></div>
+  </div>
+  <button id="geoloc">Use my location</button>
+  <button id="share" disabled title="Get a link to the forecast location">Share this location</button>
+</div>
+<div id="status"></div>
+
+<div class="charts">
+  <div class="chart-panel">
+    <div class="chart-title">
+      <span id="temp-title">Temperature (2 m, weekly mean of daily max and min)</span>
+      <span class="legend"><span class="swatch" style="background:var(--temp)"></span>max</span>
+      <span class="legend"><span class="swatch" style="background:var(--tmin)"></span>min</span>
+      <span class="legend">line: median · band: <span class="ci-label">80 %</span></span>
+    </div>
+    <canvas id="temp-chart" height="260"></canvas>
+  </div>
+  <div class="chart-panel">
+    <div class="chart-title">
+      <span id="precip-title">Precipitation (weekly totals)</span>
+      <span class="legend"><span class="swatch" style="background:var(--rain-band)"></span>median (bar) · whisker to <span class="ci-label">80 %</span></span>
+    </div>
+    <canvas id="precip-chart" height="260"></canvas>
+  </div>
+  <div class="chart-panel" id="weekly-panel" hidden>
+    <div class="chart-title"><span>Weeks</span>
+      <span class="legend">median, with the <span class="ci-label">80 %</span> range across the ensemble</span>
+    </div>
+    <table id="weekly-table">
+      <thead>
+        <tr><th>Week</th><th id="th-tmin">Min</th><th id="th-tmax">Max</th><th id="th-prec">Precipitation</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p class="table-note">Weeks are seven-day blocks counted from the first day of the forecast.
+      Each member's week is aggregated first (mean of its daily minima and maxima, sum of its
+      precipitation); the percentiles are then taken across members.</p>
+  </div>
+</div>
+
+<footer>
+  Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), from its
+  <a href="https://open-meteo.com/en/docs/seasonal-forecast-api">seasonal forecast API</a>:
+  the ECMWF extended-range ensemble (EC46) for about the first 46 days, then the seasonal
+  ensemble (SEAS5) — the dashed line marks the hand-over, to within a day. Beyond the first
+  few weeks a forecast like this says little about any particular week: the bands mostly show
+  what is normal for the season, and how far a week can stray from it. Days are UTC days.
+  Place names for coordinates from
+  <a href="https://nominatim.openstreetmap.org/">Nominatim</a> /
+  <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL).
+</footer>
+
+<script type="module" src="js/seasonal-page.js"></script>
+</body>
+</html>

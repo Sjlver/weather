@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Past weather for any place (Open-Meteo historical forecasts): ten days of temperature, precipitation and wind.">
+<meta name="theme-color" content="#f7f6f2">
+<title>Past weather</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🌦</text></svg>'>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav class="pages" aria-label="Views">
+  <a href="historical.html" aria-current="page">Past</a>
+  <a href="./">Forecast</a>
+  <a href="seasonal.html">Seasonal</a>
+</nav>
+<header>
+  <h1>Past weather</h1>
+  <span class="sub" id="model-info">Best-match models · hourly · via Open-Meteo</span>
+</header>
+
+<div class="controls">
+  <div class="search-wrap">
+    <input type="text" id="search" placeholder="Search location…" autocomplete="off"
+           aria-label="Search location">
+    <div class="suggestions" id="suggestions" role="listbox"></div>
+  </div>
+  <button id="geoloc">Use my location</button>
+  <button id="share" disabled title="Get a link to the forecast location">Share this location</button>
+</div>
+<div class="window-nav">
+  <a id="earlier" title="One week earlier">← Earlier</a>
+  <span id="window-label"></span>
+  <a id="later" title="One week later">Later →</a>
+  <label>from <input type="date" id="from" aria-label="First day shown"></label>
+</div>
+<div id="status"></div>
+
+<div class="charts">
+  <div class="chart-panel">
+    <div class="chart-title">
+      <span id="temp-title">Temperature (2 m)</span>
+      <span class="legend"><span class="swatch" style="background:var(--temp)"></span>hourly</span>
+    </div>
+    <canvas id="temp-chart" height="260"></canvas>
+  </div>
+  <div class="chart-panel">
+    <div class="chart-title">
+      <span id="precip-title">Precipitation (6 h totals)</span>
+      <span class="legend"><span class="swatch" style="background:var(--rain-band)"></span>sum of the six hourly values</span>
+    </div>
+    <canvas id="precip-chart" height="260"></canvas>
+  </div>
+  <div class="chart-panel" id="daily-panel" hidden>
+    <div class="chart-title"><span>Days</span>
+      <span class="legend">lowest and highest hourly temperature, precipitation total</span>
+    </div>
+    <table id="daily-table">
+      <thead>
+        <tr><th>Day</th><th>Min</th><th>Max</th><th>Precipitation</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p class="table-note">Days are local days. The ten days shown run from midnight to midnight
+      UTC, so away from UTC the first and last day are cut short and marked “partial”.</p>
+  </div>
+  <div class="chart-panel" id="wind-panel">
+    <div class="chart-title">
+      <span id="wind-title">Wind (10 m)</span>
+      <span class="legend"><span class="swatch" style="background:var(--wind)"></span>hourly</span>
+      <span class="legend">arrows point downwind</span>
+    </div>
+    <canvas id="wind-chart" height="284"></canvas>
+  </div>
+</div>
+
+<footer>
+  Weather data by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), from its
+  <a href="https://open-meteo.com/en/docs/historical-forecast-api">historical forecast API</a>:
+  the first hours of each past run of the best-matching weather models, stitched into one
+  series. These are short-range forecasts, not station measurements, and a single series, so
+  there is no uncertainty band. Anything right of the “now” line is the current forecast.
+  Precipitation bars span the 6-hour interval <em>ending</em> at the labelled tick; temperature
+  and wind are the values <em>at</em> each hour. Times shown in the location's local time.
+  Place names for coordinates from
+  <a href="https://nominatim.openstreetmap.org/">Nominatim</a> /
+  <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL).
+</footer>
+
+<script type="module" src="js/historical-page.js"></script>
+</body>
+</html>

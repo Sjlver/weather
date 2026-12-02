@@ -1,28 +1,16 @@
-// Checks index.html's local-time helpers: per-instant zone offsets and the
-// labels built from them, in particular the interval label that has to name
-// both days when a 6-h interval crosses local midnight.
+// Checks the local-time helpers in js/time.js: per-instant zone offsets and
+// the labels built from them, in particular the interval label that has to
+// name both days when a 6-h interval crosses local midnight.
 //
 //   node --test
 //
-// Like plus-codes.test.mjs, the code under test is read straight out of
-// index.html, so there is no copy to drift. The section only needs Intl.
+// The modules the pages load are imported as they are, so there is no copy to
+// drift. This one only needs Intl.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-const HERE = new URL(".", import.meta.url);
-const html = readFileSync(new URL("../index.html", HERE), "utf8");
-
-const START = "/* ---------------- time helpers", END = "/* ---------------- drawing";
-const from = html.indexOf(START), to = html.indexOf(END);
-assert.ok(from >= 0 && to > from,
-  `could not find the time-helper section of index.html between ${JSON.stringify(START)} ` +
-  `and ${JSON.stringify(END)} — if it moved or was renamed, update these markers`);
-const { tzOffset, fromLocal, localParts, rangeLabel, compass } = await import(
-  "data:text/javascript," +
-  encodeURIComponent(html.slice(from, to) +
-    "\nexport { tzOffset, fromLocal, localParts, rangeLabel, compass };"));
+import { tzOffset, fromLocal, localParts, rangeLabel, isoDay, parseIsoDay } from "../js/time.js";
+import { compass } from "../js/forecast.js";
 
 const utc = (...ymdhm) => Date.UTC(...ymdhm) / 1000;
 const H = 3600;
@@ -80,4 +68,13 @@ test("compass points", () => {
   const cases = { 0: "N", 11: "N", 12: "NNE", 45: "NE", 90: "E", 135: "SE", 180: "S",
                   225: "SW", 270: "W", 315: "NW", 348: "NNW", 349: "N", 359.9: "N" };
   for (const [deg, name] of Object.entries(cases)) assert.equal(compass(Number(deg)), name, `${deg}°`);
+});
+
+test("ISO days round-trip, and only real calendar dates parse", () => {
+  assert.equal(parseIsoDay("2026-11-25"), utc(2026, 10, 25));
+  assert.equal(isoDay(utc(2026, 10, 25, 23, 59)), "2026-11-25");
+  assert.equal(isoDay(parseIsoDay("2024-02-29")), "2024-02-29");
+  for (const junk of ["2026-02-30", "2026-13-01", "2026-1-5", "25.11.2026", "", "yesterday", null, undefined]) {
+    assert.equal(parseIsoDay(junk), null, String(junk));
+  }
 });

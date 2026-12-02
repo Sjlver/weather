@@ -1,30 +1,18 @@
-// Runs index.html's forecast processing over the captured API responses in
-// testdata/, and pins down what those captures show about the API.
+// Runs the forecast processing (js/forecast.js) over the captured API
+// responses in testdata/, and pins down what those captures show about the API.
 //
 //   node --test
 //
-// Like the other tests, the code under test is read straight out of
-// index.html: the sections it needs are pure (no fetch, no DOM).
+// Like the other tests, the modules the pages load are imported as they are:
+// the processing is pure (no fetch, no DOM).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { processForecast } from "../js/forecast.js";
+import { quantile } from "../js/stats.js";
 
 const HERE = new URL(".", import.meta.url);
-const html = readFileSync(new URL("../index.html", HERE), "utf8");
-
-// A section runs from its "/* ---------------- name" banner to the next one.
-const section = (name) => {
-  const start = html.indexOf(`/* ---------------- ${name}`);
-  assert.ok(start >= 0, `could not find the "${name}" section of index.html — if it was renamed, update this`);
-  const end = html.indexOf("/* ----------------", start + 1);
-  return html.slice(start, end < 0 ? undefined : end);
-};
-const { processForecast, quantile } = await import(
-  "data:text/javascript," +
-  encodeURIComponent(["percentiles", "process", "time helpers"].map(section).join("\n") +
-    "\nexport { processForecast, quantile };"));
-
 const capture = (name) => JSON.parse(readFileSync(new URL(`../testdata/${name}`, HERE), "utf8"));
 const maputo = capture("ensemble-maputo-gmt-2026-09-04.json");
 const TZ = "Africa/Maputo"; // UTC+2, no DST

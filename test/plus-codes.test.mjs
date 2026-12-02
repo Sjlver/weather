@@ -1,29 +1,19 @@
-// Checks index.html's plus-code encoder and decoder against the official
-// Open Location Code test vectors in open-location-code/.
+// Checks the plus-code encoder and decoder in js/plus-codes.js against the
+// official Open Location Code test vectors in open-location-code/.
 //
 //   node --test
 //
-// Node's built-in test runner, no package.json and no network: the page has no
-// build step or dependencies, and its tests shouldn't introduce either.
+// Node's built-in test runner, no package.json and no network: the pages have
+// no build step or dependencies, and their tests shouldn't introduce either.
 //
-// The functions are read out of index.html rather than kept in a copy here, so
-// there is nothing to drift.
+// The module the pages load is imported as it is, so there is nothing to drift.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { olcEncode, olcDecode } from "../js/plus-codes.js";
 
 const HERE = new URL(".", import.meta.url);
-const html = readFileSync(new URL("../index.html", HERE), "utf8");
-
-const START = "const OLC_ALPHABET", END = "/* ---------------- coordinates -> place";
-const from = html.indexOf(START), to = html.indexOf(END);
-assert.ok(from >= 0 && to > from,
-  `could not find the plus-code section of index.html between ${JSON.stringify(START)} ` +
-  `and ${JSON.stringify(END)} — if it moved or was renamed, update these markers`);
-const { olcEncode, olcDecode } = await import(
-  "data:text/javascript," +
-  encodeURIComponent(html.slice(from, to) + "\nexport { olcEncode, olcDecode };"));
 
 const rows = (name) =>
   readFileSync(new URL(`open-location-code/${name}`, HERE), "utf8")

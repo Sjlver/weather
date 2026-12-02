@@ -6,14 +6,42 @@ ensemble](https://open-meteo.com/en/docs/ensemble-api) forecast via
 10 m wind with uncertainty bands (median and 10–90 % interval across the 64
 ensemble members), plus per-day precipitation totals.
 
+Two more pages sit either side of the forecast, behind a small nav bar:
+
+- **Past** (`historical.html`): ten days of past weather from Open-Meteo's
+  [historical forecast API](https://open-meteo.com/en/docs/historical-forecast-api)
+  — hourly temperature and wind, 6-hourly precipitation totals, a row per day.
+  It opens on the last week plus the next three days, and steps back a week
+  at a time; `?from=YYYY-MM-DD` picks any start.
+- **Seasonal** (`seasonal.html`): the six-month ECMWF ensemble from the
+  [seasonal API](https://open-meteo.com/en/docs/seasonal-forecast-api), as
+  weekly means of the daily max/min temperature and weekly precipitation
+  totals, with the same median and 10–90 % interval across its 51 members.
+
 Live at <https://dev.purpureus.net/weather>.
+
+## Layout
+
+    index.html  historical.html  seasonal.html    the three pages: markup only
+    css/style.css                                 shared styles
+    js/<page>-page.js                             a page's wiring: specs for its charts, its table
+    js/forecast.js  historical.js  seasonal.js    request parameters and processing, per API
+    js/stats.js  time.js  plus-codes.js  api.js   percentiles, local time, share codes, fetch
+    js/charts.js                                  the canvas charts (line + band, bars + whiskers)
+    js/page.js                                    place search / location / share links, load cycle
+    test/  testdata/                              tests, and the captured API responses they run on
+
+The modules in the third and fourth rows are pure — no DOM, and `fetch` only
+in `api.js` — which is what lets the tests import them as they are.
 
 ## Design notes
 
-- A single static `index.html`, no build step and no runtime dependencies (the
-  tests need only a stock `node`). Network
-  requests go to Open-Meteo (the forecast, place search, and the time zone of a
-  bare coordinate) and to Nominatim (the name of a bare coordinate).
+- Static pages and plain ES modules: no build step and no runtime
+  dependencies (the tests need only a stock `node`). Network requests go to
+  Open-Meteo (the data, place search, and the time zone of a bare coordinate)
+  and to Nominatim (the name of a bare coordinate).
+- The place is shared by the three pages (one `localStorage` entry), so
+  switching page keeps the location; a `?at=` share link works on each.
 - Fonts are self-hosted ([Inter](https://rsms.me/inter/), SIL OFL 1.1, see
   `fonts/OFL.txt`).
 - All times are shown in the forecast location's local time. The IANA time
@@ -80,7 +108,42 @@ Live at <https://dev.purpureus.net/weather>.
   midnight ("Fri 20:00 – Sat 02:00"), not just the end's.
 - Axis labels adapt to the chart width: hour labels thin out (and disappear on
   phone-width screens), day labels shrink from "Tue 4 Aug" to "Tue 4" to "Tu".
-- The page is an installable web app ("Add to Home screen" on Android):
+- **Past weather** comes from the historical forecast API, which stitches
+  together the first hours of each past model run: short-range forecasts, not
+  station measurements, and one series from the default "best match" model
+  mix rather than an ensemble — so a line without a band. Precipitation
+  probability is deliberately not requested: it says little about a day that
+  has happened, and an hourly probability has no honest 6-hourly aggregate.
+- The past window is always ten days, starting 00:00 UTC of `?from=`, and
+  drawn on the forecast page's axis. Hourly precipitation is summed into the
+  same 00/06/12/18 UTC intervals the forecast shows; an hourly value covers
+  the hour *ending* at its timestamp, so the request runs one day past the
+  window to get the last hour (labelled 00:00 of the day after). The per-day
+  table uses local days, and marks the ones the UTC window cuts into.
+- The default window starts seven days ago and so reaches three days ahead;
+  the API fills those from the current forecast. Later starts are not
+  offered — that is the forecast page's job.
+- That API misbehaves now and then (observed 2026-12-02): a request can be
+  answered with HTTP 200 and a plain-text error instead of JSON, and a request
+  can hang for minutes. `js/api.js` retries a body that does not parse, gives
+  up on an attempt after 45 s, and reports either in the status line.
+- **Seasonal** values are aggregated per member first (each member's weekly
+  mean of the daily maxima and minima, its weekly precipitation total), and
+  only then are percentiles taken across the 51 members. The other order
+  describes a week made of each day's median, which no member forecasts — for
+  precipitation it comes out far too dry, since the members put their rain on
+  different days. Weeks are seven-day blocks from the first forecast day, not
+  calendar weeks; leftover days at the end are dropped.
+- The seasonal response is EC46 for the first 46 days and SEAS5 after that.
+  A dashed line marks the hand-over (good to about a day: the docs don't say
+  what the 46 days are counted from). Whether member 7 before it and member 7
+  after it are one trajectory is not documented, and the values don't give it
+  away (see `testdata/`); percentiles across members don't depend on it, only
+  the one week that straddles the line mixes the two models per member.
+- Seasonal days are UTC days (`timezone=GMT`, as everywhere). A day boundary
+  a few hours off local midnight moves nothing that a weekly aggregate this
+  far out could tell apart.
+- The pages are an installable web app ("Add to Home screen" on Android):
   `manifest.webmanifest` + icons in `icons/` + a minimal network-first service
   worker (`sw.js`). The PNG icons are rendered from `icons/icon.svg` with
   headless Chromium (512/192 rounded, 512 full-bleed maskable, 180 square for
@@ -108,8 +171,9 @@ DevTools → Application → Service workers → Unregister if it gets in the wa
 node --test
 ```
 
-The tests read the functions straight out of `index.html` — there is no copy
-to drift. No package.json, no network, nothing to install.
+The tests import the modules the pages load — there is no copy to drift. No
+package.json, no network, nothing to install. (Node ≥ 22.12, which recognises
+the `.js` files as ES modules from their syntax.)
 
 - `test/plus-codes.test.mjs` runs the plus-code encoder and decoder against
   the encoding, decoding and validity vectors vendored into
@@ -120,6 +184,15 @@ to drift. No package.json, no network, nothing to install.
 - `test/forecast.test.mjs` runs the forecast processing (percentiles, the
   mean wind vector, daily totals) over the captured API responses in
   `testdata/`, and pins down what those captures show about the API.
+
+- `test/historical.test.mjs` runs the past-weather processing over a captured
+  response (hourly series, 6-h precipitation totals, local-day rows, missing
+  hours) and checks the `?from=` window arithmetic.
+- `test/seasonal.test.mjs` runs the seasonal processing over a captured
+  response: weeks, member-wise aggregation before percentiles, members with
+  gaps, the EC46/SEAS5 marker.
+- `test/api.test.mjs` checks the fetch wrapper against a stubbed `fetch`: the
+  200-with-an-error-body case, API errors, a request that hangs.
 
 Only this arithmetic is covered, because it is the part that is easy to get
 subtly and invisibly wrong. The drawing was checked by driving the page in a

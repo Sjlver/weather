@@ -1,9 +1,9 @@
 # Test data
 
-Captured Open-Meteo ensemble API responses. `test/forecast.test.mjs` runs the
-page's processing over them, and they document API behaviour that the page's
-time handling relies on. All three were captured on 2026-09-04, minutes apart,
-from the 00 UTC run.
+Captured Open-Meteo API responses. The tests run the pages' processing over
+them, and they document API behaviour that the pages rely on. The three
+ensemble captures were taken on 2026-09-04, minutes apart, from the 00 UTC
+run; the historical and seasonal ones on 2026-12-02.
 
 ## ensemble-maputo-gmt-2026-09-04.json
 
@@ -16,7 +16,7 @@ What it shows: 64 series per variable (`temperature_2m` plus
 °C / mm / km/h / °, timestamps on the model's native 00/06/12/18 UTC steps,
 and the coordinate snapped to its 0.25° grid cell (−26.0, 32.5). At the first
 step the members' wind directions run from 306° through north to 14° — the
-case the mean-vector direction in `index.html` exists for: the arithmetic mean
+case the mean-vector direction in `js/forecast.js` exists for: the arithmetic mean
 of those angles is 312°, the vector mean 347°.
 
 ## munich-tz-auto-2026-09-04.json, munich-tz-gmt-2026-09-04.json
@@ -36,6 +36,50 @@ being resampled; the side-by-side pair shows they are relabelled.)
 This is why `index.html` requests `timezone=GMT`, keeps the native grid, and
 converts only the *display* to local time from the location's IANA zone —
 and why the chart anchors its axis ticks on the actual data timestamps.
+
+## historical-maputo-gmt-2026-11-16.json
+
+The request `historical.html` makes, with three days instead of eleven:
+
+    https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=-25.9692&longitude=32.5732&start_date=2026-11-16&end_date=2026-11-18&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&timeformat=unixtime&timezone=GMT
+
+What it shows: one series per variable (no members), hourly from 00:00 UTC of
+the start date to 23:00 of the end date, coordinate snapped to the best-match
+model's grid. The first precipitation value, 0.3 mm labelled 00:00, is the
+hour *before* the window — the reason `test/historical.test.mjs` expects the
+first 6-h total to be 1.0 mm (01:00 + 02:00) and not 1.3.
+
+Not kept, but observed the same day:
+
+- The same request answered with HTTP 200 and the body
+  `Unexpected error while streaming data: fileModifiedOrPrevalidationFailed`
+  — twice out of about ten requests, for past-only ranges as well as ranges
+  reaching into the future; the next attempt worked. And one request that
+  took over two minutes to answer.
+- A range ending ten days after today came back fully populated, so the API
+  does append the current forecast to the past.
+- `start_date=2010-01-01` is refused with HTTP 400 and
+  `{"reason":"Parameter 'start_date' is out of allowed range from 2016-01-01 to 2026-12-17","error":true}`.
+  Maputo has values in December 2021, before the "around 2022" the docs give.
+
+## seasonal-maputo-gmt-2026-12-02.json
+
+The request `seasonal.html` makes, with `forecast_days=51` (the page takes the
+default, 183 days) to keep it small while still crossing day 46:
+
+    https://seasonal-api.open-meteo.com/v1/seasonal?latitude=-25.9692&longitude=32.5732&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timeformat=unixtime&timezone=GMT&forecast_days=51
+
+What it shows: 51 series per variable — the bare name plus `_member01` …
+`_member50` — one value per UTC day starting today, no nulls. The bare name
+is a member like the others (the control run), not the ensemble mean. 51 days
+are seven whole weeks and two days over, which is the remainder
+`processSeasonal` drops.
+
+The docs say the default model uses EC46 for the first 46 days and SEAS5
+afterwards. Nothing in the values gives the hand-over away: the correlation
+across members between one day and the next (which would collapse where
+member N stops being the same run) is no lower at day 46 than around it, in
+this capture or the full 183-day one.
 
 ## Wind gusts
 

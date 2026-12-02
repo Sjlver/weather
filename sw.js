@@ -3,9 +3,27 @@
 // offline. Strategy: network-first for same-origin requests, so an online
 // load always gets the newest deployment; the cache is only a fallback.
 // Forecast/geocoding requests go to open-meteo.com and are never intercepted.
-const CACHE = "wn-shell-v1";
+const CACHE = "wn-shell-v2";
+// Precached at install; anything else same-origin is cached as it is fetched.
+// A module missing from this list only costs the offline fallback for pages
+// not visited yet — but keep it in step with js/ anyway.
 const SHELL = [
   "./",
+  "historical.html",
+  "seasonal.html",
+  "css/style.css",
+  "js/api.js",
+  "js/charts.js",
+  "js/forecast.js",
+  "js/forecast-page.js",
+  "js/historical.js",
+  "js/historical-page.js",
+  "js/page.js",
+  "js/plus-codes.js",
+  "js/seasonal.js",
+  "js/seasonal-page.js",
+  "js/stats.js",
+  "js/time.js",
   "manifest.webmanifest",
   "fonts/inter-latin.woff2",
   "fonts/inter-latin-ext.woff2",
